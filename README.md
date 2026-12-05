@@ -7,6 +7,7 @@ Course project for "Tech, Data and AI in Gaming" (Assignment #3). Built from `pr
 ## Play
 
 - **Online:** https://orman945.github.io/oyo-road-to-1/
+- **Old version (v0.1.0, mobile-style, for the course video):** https://orman945.github.io/oyo-road-to-1/v0.1/ (separate save)
 - **Offline:** download the repo and double-click `index.html`. No install, no build step, no backend.
 - **Made for desktop** (keyboard + mouse). The game is a fixed 1280×720 stage that scales to any window size.
 

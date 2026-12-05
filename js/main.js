@@ -10,6 +10,7 @@
     start: function (sport, target) {
       const s = Game.save;
       Game.Prog.refreshTime(s);
+      if (Game.Prog.isExhausted(s)) { Game.UI.hub(); return; }
       const rank = s.ladder[sport];
       const rival = Game.Ladder.rival(sport, rank);
       const mech = C.sports[sport].mechanic;
@@ -21,12 +22,7 @@
         mult: statMult * fatigueMult, phase: "countdown", phaseT: 0, elapsed: 0, paused: false, startedAt: performance.now(),
         playerOpts: Game.Athlete.playerOpts(s), rivalOpts: Game.Athlete.rivalOpts(rival)
       };
-      // controls
-      const ctr = $("controls");
-      ctr.innerHTML = game.buttons.map((b) => `<button data-act="${b.id}" class="${b.cls || ""}">${b.label}</button>`).join("");
-      ctr.querySelectorAll("button").forEach((b) => b.addEventListener("pointerdown", (e) => {
-        e.preventDefault(); b.classList.add("pressed"); setTimeout(() => b.classList.remove("pressed"), 90); M.input(b.dataset.act);
-      }));
+      $("match-canvas").style.cursor = game.cursor || "default";
       $("hud-rival").textContent = rival.name + " " + target;
       $("hud-target").style.left = "calc(" + Math.min(100, 100 * target / M.barMax()) + "% - 2px)";
       $("pause-overlay").classList.add("hidden");
@@ -43,14 +39,19 @@
     showCountdown: function (n) {
       const el = $("countdown");
       el.classList.remove("hidden");
-      el.innerHTML = n > 0 ? `${n}<div class="small">${S.howTo[M.active.sport]}</div>` : S.countdownGo;
+      el.innerHTML = n > 0 ? `${n}<div class="small">${S.howTo[M.active.sport].join("<br>")}</div>` : S.countdownGo;
       Game.Audio.play(n > 0 ? "countdown" : "whistle");
     },
 
-    input: function (act) {
+    key: function (k, down) {
       const a = M.active;
       if (!a || a.paused || a.phase !== "play") return;
-      a.game.input(act);
+      a.game.key(k, down);
+    },
+    pointer: function (type, x, y, btn) {
+      const a = M.active;
+      if (!a || a.paused || a.phase !== "play") return;
+      a.game.pointer(type, x, y, btn);
     },
 
     pause: function (on) {
@@ -160,32 +161,49 @@
   // ---------------- Input ----------------
   $("btn-pause").addEventListener("click", () => M.pause(true));
   const mc = $("match-canvas");
-  mc.addEventListener("pointerdown", (e) => {
-    e.preventDefault();
-    const a = M.active;
-    if (a && a.game.tapAnywhere) M.input("tap");
-  });
+  function canvasXY(e) {
+    const r = mc.getBoundingClientRect();
+    return [(e.clientX - r.left) / r.width * mc.offsetWidth, (e.clientY - r.top) / r.height * mc.offsetHeight];
+  }
+  mc.addEventListener("pointerdown", (e) => { e.preventDefault(); const [x, y] = canvasXY(e); M.pointer("down", x, y, e.button); });
+  window.addEventListener("pointermove", (e) => { if (!M.active) return; const [x, y] = canvasXY(e); M.pointer("move", x, y, e.button); });
+  window.addEventListener("pointerup", (e) => { if (!M.active) return; const [x, y] = canvasXY(e); M.pointer("up", x, y, e.button); });
+  mc.addEventListener("contextmenu", (e) => e.preventDefault());
   document.addEventListener("pointerdown", () => Game.Audio.unlock(), { once: true });
 
+  const KEYMAP = { ArrowUp: "up", KeyW: "up", ArrowDown: "down", KeyS: "down", ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right", Space: "space" };
   document.addEventListener("keydown", (e) => {
-    if (e.repeat) return;
-    const k = e.key.toLowerCase();
     const a = M.active;
     if (a && Game.UI.current === "match") {
-      if (k === "escape") { M.pause(!a.paused); e.preventDefault(); return; }
-      const mech = C.sports[a.sport].mechanic;
-      let act = null;
-      if (mech === "rhythm") act = (k === "arrowleft" || k === "a") ? "left" : (k === "arrowright" || k === "d") ? "right" : null;
-      if (mech === "meter") act = (k === " " || k === "enter") ? "tap" : null;
-      if (mech === "reaction") act = (k === "j" || k === "arrowleft") ? "block" : (k === "k" || k === "arrowright") ? "punch" : null;
-      if (act) { e.preventDefault(); M.input(act); }
+      if (e.code === "Escape") { M.pause(!a.paused); e.preventDefault(); return; }
+      const k = KEYMAP[e.code];
+      if (k) { e.preventDefault(); if (!e.repeat) M.key(k, true); }
       return;
     }
-    if (k === "enter") {
+    if (e.repeat) return;
+    if (!$("modal").classList.contains("hidden")) {
+      if (e.code === "Escape" || e.code === "Enter") { $("modal").classList.add("hidden"); e.preventDefault(); }
+      return;
+    }
+    if (e.code === "Enter" || e.code === "Space") {
       const btn = document.querySelector(".screen.active [data-primary]");
       if (btn) { e.preventDefault(); btn.click(); }
     }
+    if (e.code === "Escape" && ["rival", "athlete", "settings", "result"].indexOf(Game.UI.current) >= 0) Game.UI.hub();
   });
+  document.addEventListener("keyup", (e) => { const k = KEYMAP[e.code]; if (k && M.active) M.key(k, false); });
+
+  // ---------------- Stage scaling (fixed 1280×720, letterboxed) ----------------
+  function fitStage() {
+    const app = $("app"), sc = Math.min(window.innerWidth / 1280, window.innerHeight / 720);
+    Game.stageScale = sc;
+    app.style.transform = `scale(${sc})`;
+    app.style.left = Math.round((window.innerWidth - 1280 * sc) / 2) + "px";
+    app.style.top = Math.round((window.innerHeight - 720 * sc) / 2) + "px";
+  }
+  window.addEventListener("resize", fitStage);
+  fitStage();
+  setInterval(() => Game.UI.tick(), 1000);
 
   document.addEventListener("visibilitychange", () => {
     if (document.hidden && M.active && M.active.phase !== "done") M.pause(true);

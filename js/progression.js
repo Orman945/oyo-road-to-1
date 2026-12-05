@@ -18,7 +18,9 @@
     },
 
     fatigueMult: function (s) {
-      return 1 - (s.fatigue / 100) * C.fatigue.maxPenalty;
+      // No effect while fresh; from tiredFrom to 100 performance drops linearly by up to maxPenalty.
+      const f = s.fatigue, from = C.fatigue.tiredFrom;
+      return f <= from ? 1 : 1 - ((f - from) / (100 - from)) * C.fatigue.maxPenalty;
     },
 
     fatigueGain: function (s) {
@@ -38,7 +40,18 @@
         s.daily.matchesToday = 0;
         if (C.fatigue.resetOnNewDay) s.fatigue = 0;
       }
+      if (s.exhausted && s.fatigue <= C.fatigue.wakeAt) s.exhausted = false;
       if (s.daily.lastPlayDate && Game.daysBetween(s.daily.lastPlayDate, today) > 1) s.daily.streak = 0;
+    },
+
+    isExhausted: function (s) { return !!s.exhausted; },
+    isTired: function (s) { return s.fatigue >= C.fatigue.tiredFrom; },
+    // Seconds until the athlete can play again (0 if not exhausted).
+    awakeInSec: function (s) { return s.exhausted ? Math.max(0, (s.fatigue - C.fatigue.wakeAt) / C.fatigue.recoverPerMinute * 60) : 0; },
+    fullRestSec: function (s) { return Math.max(0, s.fatigue / C.fatigue.recoverPerMinute * 60); },
+    fmtTime: function (sec) {
+      sec = Math.ceil(sec); const m = Math.floor(sec / 60), ss = sec % 60;
+      return m >= 60 ? `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}m` : `${m}:${String(ss).padStart(2, "0")}`;
     },
 
     isFresh: function (s) { return s.daily.matchesToday < C.daily.freshMatches; },
@@ -57,12 +70,11 @@
         win: won ? C.xp.winMult : 1,
         fresh: ctx.isFresh ? C.xp.freshMult : 1,
         variety: 1,
-        pity: 1 + Math.min(C.ladder.pityMax, ctx.lossesBefore * C.ladder.pityXpPerLoss),
-        fatigue: ctx.fatigueAtStart > C.fatigue.xpPenaltyFrom ? 1 - C.fatigue.xpPenalty : 1
+        pity: 1 + Math.min(C.ladder.pityMax, ctx.lossesBefore * C.ladder.pityXpPerLoss)
       };
       if (ctx.sameSportCount >= C.variety.repeatFrom) m.variety = 1 - C.variety.repeatPenalty;
       else if (ctx.lastSport && ctx.lastSport !== sport) m.variety = 1 + C.variety.bonus;
-      const total = base * m.win * m.fresh * m.variety * m.pity * m.fatigue;
+      const total = base * m.win * m.fresh * m.variety * m.pity;
       const perStat = {};
       for (const k in sc.trains) perStat[k] = Math.round(total * sc.trains[k]);
       return { base: base, mults: m, total: Math.round(total), perStat: perStat };
@@ -89,6 +101,7 @@
     // Bookkeeping at match end: fatigue, daily, streak, variety counters.
     afterMatch: function (s, sport) {
       s.fatigue = Math.min(100, s.fatigue + P.fatigueGain(s));
+      if (s.fatigue >= 100) { s.fatigue = 100; s.exhausted = true; }
       s.fatigueUpdatedAt = Game.now().toISOString();
       s.daily.matchesToday++;
       const today = Game.dateStr();

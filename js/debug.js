@@ -14,10 +14,14 @@
       setClock();
       const s = Game.Storage.defaultSave();
       const reach = {}; C.sportOrder.forEach((sp) => { reach[sp] = { r5: null, r1: null }; });
-      let matches = 0, playSec = 0, sessionSec = 0, sessionsToday = 0, wins = 0, rival5 = null;
+      let matches = 0, playSec = 0, sessionSec = 0, sessionsToday = 0, wins = 0, rests = 0;
       const gauss = () => { let u = 0, v = 0; while (!u) u = Math.random(); while (!v) v = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
       while (matches < opts.maxMatches) {
         Game.Prog.refreshTime(s, new Date(clock));
+        if (s.exhausted) { // forced rest: wait (not counted as play time)
+          clock += (Game.Prog.awakeInSec(s) + 1) * 1000; setClock(); rests++;
+          Game.Prog.refreshTime(s, new Date(clock)); sessionSec = 0;
+        }
         let sp = Game.Prog.coachPick(s);
         if (!sp) break; // champion everywhere
         const target = Game.Ladder.rollTarget(sp, s.ladder[sp]);
@@ -48,12 +52,12 @@
       Game.timeOffsetMs = savedOffset;
       const all5 = Math.max(...C.sportOrder.map((k) => (reach[k].r5 ? reach[k].r5.min : Infinity)));
       const all1 = Math.max(...C.sportOrder.map((k) => (reach[k].r1 ? reach[k].r1.min : Infinity)));
-      return { skill: skill, matches: matches, winRate: +(wins / matches).toFixed(2), reach: reach, minutesToAll5: all5, minutesToAll1: all1,
+      return { skill: skill, matches: matches, rests: rests, winRate: +(wins / matches).toFixed(2), reach: reach, minutesToAll5: all5, minutesToAll1: all1,
         days: Game.daysBetween(Game.dateStr(new Date(start)), Game.dateStr(new Date(clock))) + 1,
         finalLevels: Game.Prog.STAT_KEYS.reduce((o, k) => (o[k] = s.stats[k].level, o), {}) };
     },
     format: function (r) {
-      let out = `skill ${r.skill}: ${r.matches} matches, win rate ${r.winRate}, ${r.days} days\n`;
+      let out = `skill ${r.skill}: ${r.matches} matches, win rate ${r.winRate}, ${r.days} days, ${r.rests} forced rests\n`;
       C.sportOrder.forEach((k) => {
         const a = r.reach[k];
         out += `  ${k.padEnd(8)} #5: ${a.r5 ? a.r5.matches + " m / " + a.r5.min + " min" : "—"}   #1: ${a.r1 ? a.r1.matches + " m / " + (a.r1.min / 60).toFixed(1) + " h" : "—"}\n`;
@@ -117,8 +121,8 @@
     action: function (a) {
       const s = Game.save;
       if (a === "lv") Game.Prog.STAT_KEYS.forEach((k) => { s.stats[k].level = Math.min(C.stats.maxLevel, s.stats[k].level + 10); s.stats[k].xp = 0; });
-      if (a === "f0") s.fatigue = 0;
-      if (a === "f100") s.fatigue = 100;
+      if (a === "f0") { s.fatigue = 0; s.exhausted = false; }
+      if (a === "f100") { s.fatigue = 100; s.exhausted = true; }
       if (a === "r2") C.sportOrder.forEach((k) => { s.ladder[k] = Math.min(s.ladder[k], 2); });
       if (a === "hour") Game.timeOffsetMs += 3600 * 1000;
       if (a === "day") Game.timeOffsetMs += 86400 * 1000;

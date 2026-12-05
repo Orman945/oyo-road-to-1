@@ -3,9 +3,9 @@
 window.Game = window.Game || {};
 
 Game.CONFIG = {
-  version: "0.1.0",               // bump for every playtest build; shown in Settings and logged
+  version: "0.2.0",               // bump for every playtest build; shown in Settings and logged
   match: { durationSec: 25, countdownSec: 3 },
-  stats: { maxLevel: 50, xpBase: 5, xpExponent: 1.2, minMult: 0.55, maxMult: 1.0 },
+  stats: { maxLevel: 50, xpBase: 10, xpExponent: 1.2, minMult: 0.55, maxMult: 1.0 },
   xp: {
     perMatchBase: 30,             // XP before multipliers, split by the sport's train %
     scoreFactor: 40,              // + scoreFactor × (finalScore / maxRawScore)
@@ -13,9 +13,11 @@ Game.CONFIG = {
     freshMult: 2.0
   },
   fatigue: {
-    perMatch: 8, staminaReductionPerLevel: 0.01,  // at Stamina 50: 50% less fatigue
-    maxPenalty: 0.25, xpPenaltyFrom: 70, xpPenalty: 0.5,
-    recoverPerMinute: 2, resetOnNewDay: true
+    // Fatigue fills with every match. From tiredFrom on, your athlete performs worse.
+    // At 100 they're EXHAUSTED: no matches until fatigue recovers down to wakeAt (shown as a countdown).
+    perMatch: 12, staminaReductionPerLevel: 0.01,   // at Stamina 50: 50% less fatigue per match
+    maxPenalty: 0.25, tiredFrom: 60,
+    recoverPerMinute: 3, wakeAt: 40, resetOnNewDay: true
   },
   variety: { bonus: 0.2, repeatFrom: 3, repeatPenalty: 0.25 },
   daily: { freshMatches: 3 },
@@ -25,23 +27,26 @@ Game.CONFIG = {
     variance: 0.05, pityXpPerLoss: 0.15, pityMax: 0.6, coachTipAfterLosses: 3,
     cosmeticRanks: [7, 4, 1]
   },
+  // Pairs like [a, b] mean "value vs rival #10, value vs rival #1" (rivals play harder as you climb).
   sports: {
-    sprint:  { mechanic: "rhythm",   uses: ["legs", "stamina"],     trains: { legs: 0.6, stamina: 0.4 },
-               maxRawScore: 200, boostPerTap: 1.0, greenBonus: 0.6, stumbleMs: 350,
-               greenWindowMs: 140, burnPerSec: 0.025, staminaBurnReduction: 0.012,
-               beatMs: 450, drag: 0.35, maxSpeed: 9 },
-    penalty: { mechanic: "meter",    uses: ["legs", "technique"],   trains: { legs: 0.5, technique: 0.5 },
-               maxRawScore: 15, shots: 5, aimSpeed: 1.2, powerSpeed: 1.4, goodZone: 0.18,
-               techZoneBonusPerLevel: 0.004, keeperReactMs: [700, 380], keeperAccuracy: [0.25, 0.6],
-               legsSpeedPerLevel: 0.01, points: { center: 1, side: 2, corner: 3 } },
-    hoops:   { mechanic: "meter",    uses: ["arms", "technique"],   trains: { arms: 0.5, technique: 0.5 },
-               maxRawScore: 36, angleSpeed: 1.1, powerSpeed: 1.3, perfectZone: 0.10, nearZone: 0.22,
-               techZoneBonusPerLevel: 0.003, armsRangePerLevel: 0.01, points: { swish: 3, rim: 2 },
-               hoopSpots: [0.35, 0.5, 0.65, 0.8, 0.95], baseRange: 0.7 },
-    boxing:  { mechanic: "reaction", uses: ["arms", "stamina"],     trains: { arms: 0.6, stamina: 0.4 },
-               maxRawScore: 120, telegraphEveryMs: [1100, 650], reactWindowMs: 600,
-               techWindowPerLevel: 6, punchCost: 8, guardMax: 100, guardRegenPerSec: 10,
-               hitPenalty: 6, damagePerHit: 5, armsDamagePerLevel: 0.1, punchChance: 0.5 }
+    sprint:  { mechanic: "runner",    uses: ["legs", "stamina"],     trains: { legs: 0.6, stamina: 0.4 },
+               maxRawScore: 210, cruiseSpeed: 6.5, maxSpeed: 12, toCruisePerSec: 0.45, boostClean: 0.7, boostPerfect: 1.6,
+               hitSpeedMult: 0.45, perfectWindowSec: [0.07, 0.24], techWindowPerLevel: 0.002,
+               jumpSec: 0.6, jumpHeight: 150, slideSec: 0.65, gapSec: [[1.2, 2.0], [0.8, 1.4]],
+               barChance: [0.2, 0.45], doubleChance: [0.0, 0.35], burnPerSec: 0.008, staminaBurnReduction: 0.015, pxPerMeter: 46 },
+    penalty: { mechanic: "slingshot", uses: ["legs", "technique"],   trains: { legs: 0.5, technique: 0.5 },
+               maxRawScore: 50, maxDragPx: 230, wobblePx: 46, techWobblePerLevel: 0.015,
+               flightSec: 0.62, legsFlightPerLevel: 0.006, keeperSweepsPerSec: [0.35, 0.9], keeperReachPx: [70, 112],
+               keeperReactSec: [0.42, 0.25], keeperDiveSpeed: [380, 600], targetBonus: 2, resetSec: 0.9,
+               points: { center: 1, side: 2, corner: 3 } },
+    hoops:   { mechanic: "targets",   uses: ["arms", "technique"],   trains: { arms: 0.5, technique: 0.5 },
+               maxRawScore: 110, maxHoops: 3, hoopLifeSec: [3.2, 1.8], spawnEverySec: [0.8, 0.7], moveChance: [0.15, 0.7],
+               moveSpeed: [70, 230], flightSec: 0.5, armsFlightPerLevel: 0.006, scatterPx: 20, techScatterPerLevel: 0.014,
+               cooldownSec: 0.38, points: { near: 2, far: 3 }, fireStreak: 3, fireBonus: 1 },
+    boxing:  { mechanic: "combo",     uses: ["arms", "stamina"],     trains: { arms: 0.6, stamina: 0.4 },
+               maxRawScore: 220, attackChance: [0.35, 0.5], dodgeWindowSec: [1.0, 0.55], techWindowPerLevel: 0.006,
+               comboLen: [2, 4], comboSecPerKey: [0.8, 0.42], punchDamage: 4, comboBonus: 6, hitPenalty: 8,
+               gapSec: [0.7, 0.5] }
   },
   sportOrder: ["sprint", "penalty", "hoops", "boxing"],
   ui: { maxWidthPx: 480, minTapPx: 48, xpFillMs: 900 },
@@ -69,8 +74,14 @@ Game.STRINGS = {
   sports: { sprint: "Sprint", penalty: "Penalty Kicks", hoops: "Hoops", boxing: "Boxing" },
   sportIcons: { sprint: "🏃", penalty: "⚽", hoops: "🏀", boxing: "🥊" },
   fatigue: "Fatigue",
+  fatigueStates: { fresh: "Fresh", tired: "Tired: performance dropping", exhausted: "Exhausted" },
+  awakeIn: (t) => `Can play again in ${t}`,
+  fullIn: (t) => `fully rested in ${t}`,
+  exhaustedTitle: "Your athlete is exhausted 😴",
+  exhaustedBody: (t) => `Fatigue hit 100%. Rest is part of training: you can play again in ${t}. Your progress is saved, so close the tab and come back.`,
+  ok: "OK",
   streak: "day streak",
-  freshBanner: (n) => `Fresh Legs! ×2 XP for your next ${n} match${n === 1 ? "" : "es"}`,
+  freshBanner: (n) => `⚡ Fresh Legs: ×2 XP for ${n} more match${n === 1 ? "" : "es"} today`,
   unranked: "Unranked",
   rankOf: (r) => `#${r} of 10`,
   nextRival: "Next:",
@@ -95,7 +106,8 @@ Game.STRINGS = {
   levelUpCaption: { legs: "Your sprint just got faster.", arms: "More power in every shot.", stamina: "You tire slower now.", technique: "Your timing windows grew." },
   rankUp: (sport, r) => `${sport}: you're now #${r}!`,
   cosmeticUnlocked: "New outfit color unlocked!",
-  tiredTip: "Your athlete is tired. Rest a bit or come back later for full gains.",
+  tiredTip: "Your athlete is tired, so scores drop a little. At 100% fatigue they need a rest.",
+  exhaustedTip: "Fatigue is full: your athlete needs a rest before the next match.",
   varietyTip: "Mix it up: cross-training builds a complete athlete.",
   varietyBonus: "Cross-training bonus!",
   coachTip: (rival, stat, sport1, sport2) => `${rival} is tough. Train ${stat} in ${sport1} or ${sport2}.`,
@@ -125,21 +137,14 @@ Game.STRINGS = {
   champSub: "You're #1 in all four sports.",
   champTime: (m) => `Total play time: ${m} min`,
   keepTraining: "Keep training",
+  mech: { sprint: "⌨ Jump & slide", penalty: "🖱 Drag, aim, release", hoops: "🖱 Click the hoops", boxing: "⌨ Combos & dodges" },
   howTo: {
-    sprint: "Tap LEFT and RIGHT in turn. Hit them when the ring glows green for a big boost. Same side twice = stumble!",
-    penalty: "Tap to stop the aim, tap again to set power. Corners score more but need perfect power.",
-    hoops: "Tap to set the angle, tap again to set power. Swish = 3, rim-in = 2.",
-    boxing: "RED shield = BLOCK. GREEN fist = PUNCH. Punching drains your guard bar."
+    sprint: ["You run automatically. Clear the obstacles to build speed.", "<kbd>Space</kbd> / <kbd>↑</kbd> / click = <b>jump</b> over hurdles", "<kbd>↓</kbd> / <kbd>S</kbd> = <b>slide</b> under bars", "Jump just before a hurdle for a <b>Perfect</b> speed boost. Hitting one slows you down."],
+    penalty: ["<b>Click and drag back</b> from the ball, like a slingshot. The dotted line shows where it goes.", "Pull further = more power. Too far and it flies over the bar.", "Release to shoot. Beat the moving keeper; corners score more.", "Hit a <b>glowing target</b> for +2."],
+    hoops: ["Hoops pop up all over the wall. <b>Click a hoop</b> to throw at it.", "The ball takes a moment to fly, so <b>lead moving hoops</b>.", "Small far hoops = 3, big near hoops = 2.", "3 in a row = <b>On Fire</b>: +1 per basket."],
+    boxing: ["When the rival <b>drops their guard</b>, type the combo shown with <kbd>←</kbd><kbd>↑</kbd><kbd>→</kbd><kbd>↓</kbd> (or WASD).", "When they <b>wind up</b>, press the arrow shown to <b>dodge</b>.", "Finish a whole combo for bonus damage. A wrong key breaks it."]
   },
-  keysHint: {
-    sprint: "Keys: ← → or A D",
-    penalty: "Key: Space",
-    hoops: "Key: Space",
-    boxing: "Keys: J = Block, K = Punch"
-  },
-  btn: { left: "LEFT", right: "RIGHT", block: "BLOCK", punch: "PUNCH" },
-  meterPhase: { aim: "Tap to aim", power: "Tap for power", angle: "Tap to set angle" },
-  feedback: { goal: "GOAL!", saved: "Saved!", wide: "Wide!", swish: "SWISH!", rim: "Rim in!", miss: "Miss", stumble: "Stumble!", perfect: "Perfect!", blocked: "Blocked!", hit: "Hit!", ouch: "Ouch!", tooSoon: "Too soon!", noGuard: "No energy!" },
+  feedback: { goal: "GOAL!", saved: "Saved!", over: "Over the bar!", wide: "Wide!", weak: "Too weak!", target: "TARGET!", swish: "SWISH!", miss: "Miss", onFire: "ON FIRE!", stumble: "Ouch! Hurdle hit", perfect: "Perfect!", clean: "Clean", dodge: "Dodged!", hit: "Hit!", ouch: "Ouch!", combo: "COMBO!", broken: "Combo broken", tooSlow: "Too slow" },
   countdownGo: "GO!",
   timeUp: "Time!",
   debugTitle: "Debug"

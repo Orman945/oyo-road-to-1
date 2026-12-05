@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#1C2333">
   <meta name="description" content="Road to #1 — build your athlete in 25-second sports matches. An OYO Studios browser game.">
   <title>Road to #1 · OYO Studios</title>
@@ -18,20 +18,17 @@
     <section id="s-rival" class="screen"></section>
     <section id="s-match" class="screen">
       <div class="hud">
-        <div class="hud-row">
-          <div class="hud-timer" id="hud-timer">25</div>
-          <div class="hud-bar-wrap">
-            <div class="hud-bar"><div class="hud-fill" id="hud-fill"></div><div class="hud-target" id="hud-target"></div></div>
-            <div class="hud-labels"><span id="hud-score">0</span><span id="hud-rival"></span></div>
-          </div>
-          <button class="btn-icon" id="btn-pause" aria-label="Pause"><b style="letter-spacing:-2px">II</b></button>
+        <div class="hud-timer" id="hud-timer">25</div>
+        <div class="hud-bar-wrap">
+          <div class="hud-bar"><div class="hud-fill" id="hud-fill"></div><div class="hud-target" id="hud-target"></div></div>
+          <div class="hud-labels"><span id="hud-score">0</span><span id="hud-rival"></span></div>
         </div>
+        <button class="btn-icon" id="btn-pause" aria-label="Pause (Esc)"><b style="letter-spacing:-2px">II</b></button>
       </div>
       <div class="canvas-wrap" id="match-wrap"><canvas id="match-canvas"></canvas>
         <div class="overlay hidden" id="countdown"></div>
         <div class="overlay hidden" id="pause-overlay"></div>
       </div>
-      <div class="controls" id="controls"></div>
     </section>
     <section id="s-result" class="screen"></section>
     <section id="s-athlete" class="screen"></section>
@@ -49,9 +46,10 @@
   <script src="js/ladder.js"></script>
   <script src="js/progression.js"></script>
   <script src="js/athlete.js"></script>
-  <script src="js/games/rhythm.js"></script>
-  <script src="js/games/meter.js"></script>
-  <script src="js/games/reaction.js"></script>
+  <script src="js/games/runner.js"></script>
+  <script src="js/games/slingshot.js"></script>
+  <script src="js/games/targets.js"></script>
+  <script src="js/games/combo.js"></script>
   <script src="js/ui.js"></script>
   <script src="js/debug.js"></script>
   <script src="js/main.js"></script>

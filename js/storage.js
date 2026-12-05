@@ -30,6 +30,7 @@
       version: 1,
       stats: { legs: { level: 1, xp: 0 }, arms: { level: 1, xp: 0 }, stamina: { level: 1, xp: 0 }, technique: { level: 1, xp: 0 } },
       fatigue: 0,
+      exhausted: false,
       fatigueUpdatedAt: Game.now().toISOString(),
       ladder: ladder,               // next rival's rank per sport (10 = facing #10, 0 = you are #1)
       lossStreakVsRival: losses,
